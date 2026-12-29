@@ -461,5 +461,5 @@ function unpack(doc) {
   return { ...doc, gaps: doc.gaps.map(g => Array.isArray(g) ? [...g] : g), ch };
 }
 
-globalThis.Coach = { advice, facts, temps, pack, unpack, parseCsv, groupCourses, analyze, CHANNELS, HZ, quantile };
+globalThis.Coach = { advice, alignCan, facts, temps, pack, unpack, parseCsv, groupCourses, analyze, CHANNELS, HZ, quantile };
 }
