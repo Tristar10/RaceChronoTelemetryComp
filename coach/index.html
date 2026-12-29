@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Autocross run coach</title>
+<meta name="claude:search" content="Phone tool for the paddock at an autocross. Load a RaceChrono CSV export after each run to get a score, a numbered course map, the one thing to change on the next run, and where time was lost corner by corner. Claude can add coaching from the data, driver notes and video frames. Orange course map card over a white page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#141414,#f3f1ee);--soft:light-dark(#5b5753,#b5afa9);--line:light-dark(#dcd8d3,#3a3735);--field:light-dark(#f4f1ed,#232120);--cone:light-dark(#ff6b2c,#e9622a);--me:light-dark(#d9480f,#ea6a30);--best:light-dark(#1f6fb5,#4a93d9);--night:#141414}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h2{font-size:26px;margin-bottom:12px}
+p{margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 16px}
+button,.pick,select,input,textarea{font:inherit;color:inherit}
+button,.pick{min-height:44px;padding:9px 16px;border:1.5px solid currentColor;border-radius:8px;background:none;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}#top .main{background:var(--night);color:#fff;border-color:var(--night)}
+:focus-visible{outline:3px solid var(--best);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick:focus-within{outline:3px solid var(--best);outline-offset:2px}
+textarea,select{width:100%;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+#top{background:var(--cone);color:var(--night)}
+#top .wrap{padding-top:14px;padding-bottom:20px}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.bar h1{font-size:20px}.bar p{font-size:15px}
+#hero{display:grid;gap:8px 32px;margin-top:10px}
+#map{display:block;width:100%;height:min(46vh,380px)}
+#cue{font-size:clamp(36px,10vw,56px)}
+#hero p{font-size:19px;line-height:1.4;margin-top:8px;max-width:34em}
+#hero .how{font-weight:600}
+#note{padding:12px 0;font-weight:500}
+#note p+p{margin-top:6px}
+.runs{display:flex;gap:8px;overflow-x:auto;padding:16px 0 4px}
+.runs button{flex:none;display:block;text-align:left;border-color:var(--line);padding:8px 14px;line-height:1.25}
+.runs button b{display:block;font-size:21px;font-family:"Barlow Semi Condensed";font-variant-numeric:tabular-nums}
+.runs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.runs small{font-size:14px}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;padding:18px 0 26px}
+.score .big{font-size:76px;font-variant-numeric:tabular-nums}
+section{padding:24px 0;border-top:1px solid var(--line)}
+.two{display:grid;gap:0 48px}
+.also{list-style:none;margin:0;padding:0}
+.also li{padding:12px 0;border-top:1px solid var(--line)}.also li:first-child{border:0;padding-top:0}
+.also h3{font-size:21px;margin-bottom:3px}
+.soft{color:var(--soft)}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr) 4.2em;gap:10px;align-items:center;width:100%;border:0;border-radius:6px;padding:6px 8px;margin:0 -8px;width:calc(100% + 16px);font-weight:500;text-align:left}
+.row[aria-pressed=true]{background:var(--field)}
+.row i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--me)}
+.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#speed{display:block;width:100%;height:250px;touch-action:pan-y}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;margin-bottom:6px}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+#tip{min-height:3em;font-size:15px;font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.tools output{min-width:2.2em;text-align:center;font-weight:600}
+#answer{white-space:pre-wrap;margin-top:14px;max-width:62ch}
+video{width:100%;max-height:52vh;background:#000;border-radius:8px;margin-top:12px}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.maprow{display:grid;grid-template-columns:9em minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
+@media(min-width:860px){#hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}.two{grid-template-columns:1fr 1fr}#speed{height:320px}}
+</style></head><body>
+<div id="top"><div class="wrap">
+  <div class="bar"><div><h1>Run coach</h1><p id="event"></p></div>
+    <label class="pick main">Add run<input id="file" type="file" accept=".csv,text/csv,text/plain" multiple></label></div>
+  <div id="hero"><svg id="map" role="img" aria-label="Course map with numbered corners"></svg>
+    <div aria-live="polite"><h2 id="cue">Loading</h2><p id="why"></p><p id="how" class="how"></p></div></div>
+</div></div>
+<div class="wrap">
+  <div id="note" role="status"></div>
+  <div id="runs" class="runs" aria-label="Runs"></div>
+  <div class="score"><div id="score" class="big"></div><p id="scoretext"></p></div>
+
+  <div class="two">
+    <section><h2>Then work on</h2><ul id="also" class="also"></ul></section>
+    <section><h2>Keep doing</h2><ul id="keep" class="also"></ul></section>
+  </div>
+
+  <section><h2>Where the time went</h2><div class="two">
+    <div id="bars"></div>
+    <div><div class="key"><span><i style="background:var(--me)"></i>This run</span><span><i style="background:var(--best)"></i><span id="refname"></span></span></div>
+      <svg id="speed" role="img" aria-label="Speed in mph along the course, this run against the comparison run"></svg><p id="tip" class="soft"></p></div>
+  </div></section>
+
+  <section id="ai"><h2>Ask Claude about this run</h2>
+    <label for="feel">How did it feel?</label>
+    <textarea id="feel" rows="2" placeholder="Pushed in 3, snapped loose when I lifted in 5"></textarea>
+    <details id="vid"><summary>Add video</summary>
+      <p class="soft">Pick the clip, then pause it where the front bumper crosses the start line. Claude gets still frames from the corners that cost you time.</p>
+      <div class="tools"><label class="pick">Choose clip<input id="clip" type="file" accept="video/*"></label></div>
+      <div id="player" hidden><video id="video" controls playsinline muted preload="auto"></video>
+        <div class="tools"><button id="back">Back one frame</button><button id="fwd">Forward one frame</button><button id="sync" class="main">This is the start line</button></div>
+        <p id="synced" class="soft"></p></div>
+    </details>
+    <div class="tools"><button id="ask" class="main">Get coaching</button><button id="stop" hidden>Stop</button></div>
+    <div id="answer" aria-live="polite"></div>
+  </section>
+
+  <section id="edit"><h2>This run</h2>
+    <div class="tools"><span>Cones</span><button id="less" aria-label="One cone fewer">−</button><output id="cones">0</output><button id="plus" aria-label="One cone more">+</button>
+      <button id="skip"></button><button id="del">Delete run</button></div>
+    <details><summary>Channels in this export</summary><div id="chan"></div></details>
+  </section>
+</div>
+<script src="coach.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), S = 2.23694;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const svg = (tag, at) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+
+let runs = [], example = false, cur = null, res = null, pickSec = null, db = null, sample = null, imgMax = 0, ctl = null, lastFile = null;
+let mapping = {}; try { mapping = JSON.parse(store.get('coach-map') || '{}'); } catch {}
+
+// ---------- Saved runs: on this phone first, then in the page's database ----------
+const KEY = 'coach-run-';
+function localRuns() {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(KEY)) { try { out.push(Coach.unpack(JSON.parse(localStorage.getItem(k)))); } catch {} } } } catch {}
+  return out;
+}
+const pending = new Map();                       // one write at a time per run
+function save(run) {
+  if (example) return;
+  const group = groupOf(run), a = Coach.analyze(group, run.id);
+  if (a && !a.error) run.summary = { time: run.time, cones: run.cones, score: a.score, best_sections: +a.ideal.toFixed(3), next: a.plan.map(p => { const w = Coach.advice(p, a); return `Corner ${p.sec}: ${w.title}. ${w.why}`; }) };
+  run.saved = false;
+  const doc = Coach.pack(run);
+  if (!store.set(KEY + run.id, JSON.stringify(doc)) && !db) say('This phone has no room to save the run. It stays until you close the page.');
+  push(run);
+}
+async function push(run) {
+  if (!db) return;
+  if (pending.has(run.id)) { pending.set(run.id, true); return; }
+  pending.set(run.id, false);
+  try {
+    const doc = Coach.pack(run); delete doc.saved;
+    await db.doc('runs/' + run.id).set(doc);
+    run.saved = true; store.set(KEY + run.id, JSON.stringify({ ...doc, saved: true }));
+  } catch { /* stays on the phone and goes up next time the page opens */ }
+  const again = pending.get(run.id); pending.delete(run.id);
+  if (again) push(run);
+}
+async function connect() {
+  db = await window.claude?.use?.('db') ?? null;
+  if (!db) return;
+  let first = true;
+  db.collection('runs').onSnapshot(snap => {
+    if (snap.metadata.fromCache) return;
+    const there = new Set(snap.docs.map(d => d.id)), had = new Set(example ? [] : runs.map(r => r.id));
+    let changed = false;
+    for (const d of snap.docs) if (!had.has(d.id)) { try { const r = Coach.unpack(d.data()); r.saved = true; if (example) { runs = []; example = false; } runs.push(r); changed = true; } catch {} }
+    if (!example) {
+      const gone = runs.filter(r => r.saved && !there.has(r.id) && !pending.has(r.id));
+      if (gone.length) { gone.forEach(r => store.del(KEY + r.id)); runs = runs.filter(r => !gone.includes(r)); changed = true; }
+      if (first) runs.filter(r => !r.saved).forEach(push);
+    }
+    first = false;
+    if (changed) { if (!runs.some(r => r.id === cur)) cur = latest(); runs.length ? draw() : showExample(); }
+  }, () => { db = null; });
+}
+
+// ---------- Loading a file ----------
+const latest = () => runs.length ? runs.reduce((a, b) => b.startMs > a.startMs ? b : a).id : null;
+const groupOf = run => Coach.groupCourses(runs).find(g => g.includes(run)) || [run];
+function say(...lines) { $('note').replaceChildren(...lines.filter(Boolean).map(t => el('p', t))); }
+
+$('file').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length) await add(files);
+};
+async function add(files) {
+  const bad = [], fresh = [];
+  for (const f of files) {
+    try {
+      const p = Coach.parseCsv(await f.text(), f.name, mapping);
+      lastFile = { f, p };
+      for (const r of p.runs) fresh.push(r);
+    } catch (x) { bad.push(`${f.name}: ${x.message}`); }
+  }
+  if (fresh.length) {
+    if (example) { runs = []; example = false; }
+    for (const r of fresh) {
+      const old = runs.find(o => o.id === r.id);
+      if (old) Object.assign(r, { cones: old.cones, skip: old.skip, feel: old.feel, coach: old.coach });
+      runs = runs.filter(o => o.id !== r.id); runs.push(r);
+    }
+    cur = fresh.reduce((a, b) => b.startMs > a.startMs ? b : a).id;
+    pickSec = null; draw();
+    fresh.forEach(save);
+  }
+  if (bad.length) say(...bad);
+}
+
+async function showExample() {
+  try {
+    runs = (await (await fetch('example.json')).json()).map(Coach.unpack); example = true;
+    cur = runs[runs.length - 2].id; draw();
+  } catch { $('cue').textContent = 'Add your first run'; $('why').textContent = 'Export it from RaceChrono as CSV, format 3, and pick the file here.'; }
+}
+
+// ---------- Drawing ----------
+function draw() {
+  const run = runs.find(r => r.id === cur); if (!run) return;
+  const group = groupOf(run); res = Coach.analyze(group, cur);
+  const day = new Date(run.startMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  $('event').textContent = `${/^(copy of )?new track/i.test(run.track) || !run.track ? 'Autocross' : run.track}, ${day}`;
+  const order = [...group].sort((a, b) => a.startMs - b.startMs), nameOf = r => 'Run ' + (order.indexOf(r) + 1);
+  const best = Math.min(...group.filter(r => !r.skip).map(r => r.time + 2 * r.cones));
+  $('runs').replaceChildren(...[...runs].sort((a, b) => a.startMs - b.startMs).map(r => {
+    const b = el('button'), inG = group.includes(r); b.setAttribute('aria-pressed', r.id === cur);
+    b.append(el('small', inG ? nameOf(r) + (r.skip ? ', left out' : r.time + 2 * r.cones === best ? ', fastest' : '') : new Date(r.startMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), el('b', r.time.toFixed(3) + (r.cones ? ` +${r.cones}` : '')));
+    b.onclick = () => { stopAsk(); cur = r.id; pickSec = null; draw(); }; return b;
+  }));
+  $('runs').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  $('cones').textContent = run.cones; $('skip').textContent = run.skip ? 'Count this run' : 'Leave run out'; $('edit').hidden = example;
+  if (document.activeElement !== $('feel')) $('feel').value = run.feel || '';
+  $('answer').textContent = run.coach || ''; channels(run);
+  for (const id of ['also', 'keep', 'bars', 'map', 'speed']) $(id).replaceChildren();
+  $('score').textContent = ''; $('tip').textContent = '';
+  if (!res || res.error) {
+    $('cue').textContent = "Can't rate this run"; $('how').textContent = ''; $('scoretext').textContent = '';
+    $('why').textContent = res ? res.error : 'It was recorded with the phone\'s own GPS at 1 reading a second. Check that your external GPS is connected in RaceChrono.';
+    say(); res = null; return;
+  }
+  const T = Coach.temps(run);
+  say(example && "Example: four of your runs from March 22, 2026. Your own runs replace it when you add one.",
+    T.cool > 110 && `Coolant reached ${Math.round(T.cool)} °C. Let it idle with the fan on before you shut down or go again.`, ...res.warnings);
+
+  const words = res.plan.map(p => ({ p, w: Coach.advice(p, res) })), top = words[0];
+  const place = p => p.kind === 'launch' ? '' : `Corner ${p.sec}: `;
+  const title = ({ p, w }) => place(p) + (place(p) ? w.title[0].toLowerCase() + w.title.slice(1) : w.title);
+  $('cue').textContent = top ? title(top) : 'Do that again';
+  $('why').textContent = top ? top.w.why : 'This run matched your best try in every corner. More speed has to come from trying something new.';
+  $('how').textContent = top ? top.w.how : 'Pick one corner and brake a car length later.';
+  $('score').textContent = res.score ?? '–';
+  const holes = res.sections.some(r => !r.me), pen = run.cones ? ` plus ${2 * run.cones} s for cones` : '';
+  $('scoretext').textContent = res.first ? `${run.time.toFixed(3)} s${pen}. The score starts with your second run on this course, when there is something to compare with.`
+    : `out of 100. You ran ${run.time.toFixed(3)} s${pen}. Your best try at every corner adds up to ${res.ideal.toFixed(2)} s, so ${Math.max(0, res.gap).toFixed(2)} s was there with driving you have already done today.${holes ? ' Some corners had no GPS.' : ''}`;
+
+  const list = (id, items, none) => $(id).replaceChildren(...(items.length ? items : [none]).map(i => { const li = el('li'); if (typeof i === 'string') { li.append(el('p', i, 'soft')); return li; } li.append(el('h3', i[0]), el('p', i[1])); if (i[2]) li.append(el('p', i[2], 'soft')); return li; }));
+  list('also', words.slice(1).map(x => [title(x) + (x.p.loss ? ` (${x.p.loss.toFixed(2)} s)` : ''), x.w.why, x.w.how]), 'Nothing else cost you more than 0.06 s. Spend the next run on the one change above.');
+  list('keep', res.first ? [] : res.sections.filter(r => r.isBest && r.gain >= 0.08 && Number.isFinite(r.gain)).sort((a, b) => b.gain - a.gain).slice(0, 3)
+    .map(r => [`Corner ${r.n}: fastest yet`, `${r.gain.toFixed(2)} s better than any other run, ${Math.round(r.me.vMin * S)} mph at the slowest point.`]), res.first ? 'Shows up from your second run on.' : 'No corner on this run was your fastest by a clear margin.');
+
+  const bars = res.sections, max = Math.max(0.2, ...bars.map(r => r.d ? r.d.time : 0));
+  $('bars').replaceChildren(...bars.map(r => {
+    const b = el('button', null, 'row'); b.setAttribute('aria-pressed', pickSec === r.n);
+    const i = el('i'), box = el('span'); i.style.width = r.d ? Math.max(0, r.d.time) / max * 100 + '%' : '0'; box.append(i);
+    b.append(el('span', `${r.n}, ${r.turn === 'left-right combo' ? 'combo' : r.turn}`), box, el('span', !r.me ? 'no GPS' : res.first ? r.me.time.toFixed(2) + ' s' : r.d.time < 0.005 ? 'best' : '+' + r.d.time.toFixed(2)));
+    b.onclick = () => { pickSec = pickSec === r.n ? null : r.n; draw(); }; return b;
+  }));
+  drawMap(top?.p.sec); drawSpeed(nameOf);
+}
+
+function drawMap(focus) {
+  const box = $('map'), W = box.clientWidth || 340, H = box.clientHeight || 300, f = res.ref, m = 26;
+  // Turn the course to fill the space: portrait or landscape, whichever is bigger.
+  let P = f.x.map((x, i) => [x, f.y[i]]); const span = k => Math.max(...P.map(p => p[k])) - Math.min(...P.map(p => p[k]));
+  const fit = (w, h) => Math.min((W - 2 * m) / w, (H - 2 * m) / h);
+  if (fit(span(1), span(0)) > fit(span(0), span(1)) * 1.15) P = P.map(([x, y]) => [y, -x]);
+  const k = fit(span(0), span(1)), x0 = Math.min(...P.map(p => p[0])), y1 = Math.max(...P.map(p => p[1]));
+  const ox = (W - span(0) * k) / 2, oy = (H - span(1) * k) / 2, Q = P.map(([x, y]) => [ox + (x - x0) * k, oy + (y1 - y) * k]);
+  const path = (a, b) => 'M' + Q.slice(a, b + 1).map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+  box.setAttribute('viewBox', `0 0 ${W} ${H}`); box.replaceChildren();
+  const line = (d, c, w) => box.append(svg('path', { d, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  line(path(0, Q.length - 1), '#141414', 13);
+  const hot = pickSec || focus, s = res.sections[hot - 1]; if (s) line(path(s.a, s.b), '#fff', 7);
+  const text = (x, y, t, at) => { const e = svg('text', { x, y, 'text-anchor': 'middle', 'font-family': 'Barlow Semi Condensed,Barlow,sans-serif', 'font-weight': 700, 'font-size': 15, fill: '#141414', ...at }); e.textContent = t; box.append(e); };
+  const ends = [[0, 'Start'], [Q.length - 1, 'Finish']].map(([i, t]) => { const [x, y] = Q[i]; return { x, y, t, tx: Math.max(22, Math.min(W - 24, x)), ty: y > H / 2 ? Math.min(H - 4, y + 23) : Math.max(14, y - 13) }; });
+  // Each number goes to the emptiest spot beside its corner: off the line, the labels and the other numbers.
+  const taken = ends.flatMap(e => [-16, 0, 16].map(d => [e.tx + d, e.ty - 5]));
+  for (const r of res.sections) {
+    const i = r.best.sMin - r.a < 10 ? Math.round((r.a + r.b) / 2) : r.best.sMin, [x, y] = Q[i];
+    const room = c => Math.min(...Q.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]) - 8), ...taken.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]) - 11), c[0], W - c[0], c[1], H - c[1]);
+    let at = [x, y], most = -99;
+    for (const d of [23, 28]) for (let k = 0; k < 16; k++) { const c = [x + d * Math.cos(k * Math.PI / 8), y + d * Math.sin(k * Math.PI / 8)], q = Math.min(room(c), 16) - (d - 23) / 4; if (q > most + 0.01) { most = q; at = c; } }
+    taken.push(at); const [cx, cy] = at, on = r.n === hot;
+    box.append(svg('circle', { cx, cy, r: 12, fill: on ? '#fff' : '#141414' })); text(cx, cy + 5, r.n, { fill: on ? '#141414' : '#fff' });
+  }
+  for (const e of ends) { box.append(svg('circle', { cx: e.x, cy: e.y, r: 4, fill: '#fff' })); text(e.tx, e.ty, e.t, { 'font-size': 14 }); }
+}
+
+function drawSpeed(nameOf) {
+  const box = $('speed'), W = box.clientWidth || 340, H = box.clientHeight || 250, me = res.on.get(cur);
+  const other = res.pool.filter(r => r.id !== cur && !r.gaps.length).sort((a, b) => a.time - b.time)[0], ref = other && res.on.get(other.id);
+  $('refname').textContent = other ? `${nameOf(other)}, ${other === res.fastest ? 'your fastest' : 'your next fastest'}` : 'No other run yet';
+  const sec = res.sections[pickSec - 1], a = sec ? sec.a : 0, b = sec ? sec.b : me.v.length - 1, idx = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const all = idx.flatMap(i => [me.v[i], ref ? ref.v[i] : me.v[i]]).map(v => v * S), lo = Math.floor(Math.min(...all) / 10) * 10, hi = Math.ceil(Math.max(...all) / 10) * 10;
+  const L = 30, B = 24, X = i => L + (i - a) / (b - a) * (W - L - 6), Y = v => 8 + (hi - v * S) / (hi - lo) * (H - B - 8);
+  box.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const txt = (x, y, t, an) => { const e = svg('text', { x, y, 'text-anchor': an, 'font-size': 13, fill: 'var(--soft)' }); e.textContent = t; box.append(e); };
+  for (let v = lo; v <= hi; v += 10) { const y = Y(v / S); box.append(svg('line', { x1: L, x2: W - 6, y1: y, y2: y, stroke: 'var(--line)' })); txt(L - 5, y + 4, v, 'end'); }
+  if (!sec) for (const r of res.sections) { if (r.a) box.append(svg('line', { x1: X(r.a), x2: X(r.a), y1: 8, y2: H - B, stroke: 'var(--line)', 'stroke-dasharray': '3 3' })); txt(X((r.a + r.b) / 2), H - 6, r.n, 'middle'); }
+  else txt(X((a + b) / 2), H - 6, `Corner ${sec.n}`, 'middle');
+  const hole = (r, i) => r.bad.some(([p, q]) => i > p && i < q);
+  const line = (r, c) => { let d = '', up = true; for (const i of idx) { if (hole(r, i)) { up = true; continue; } d += (up ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(r.v[i]).toFixed(1); up = false; } box.append(svg('path', { d, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-linejoin': 'round' })); };
+  if (ref) line(ref, 'var(--best)'); line(me, 'var(--me)');
+  const cross = svg('line', { y1: 8, y2: H - B, stroke: 'var(--ink)', visibility: 'hidden' }); box.append(cross);
+  const rest = 'Touch the chart to read speeds. Tap a corner in the list to zoom in.'; $('tip').textContent = rest;
+  const show = e => {
+    const r = box.getBoundingClientRect(), i = Math.max(a, Math.min(b, Math.round(a + (e.clientX - r.left - L) / (W - L - 6) * (b - a))));
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    if (hole(me, i)) { $('tip').textContent = 'No GPS here on this run.'; return; }
+    const bits = [`${Math.round(i * 3.28084)} ft: ${(me.v[i] * S).toFixed(0)} mph`];
+    if (ref) { const dt = me.t[i] - ref.t[i]; bits.push(`${nameOf(other)} ${(ref.v[i] * S).toFixed(0)} mph`, `${Math.abs(dt).toFixed(2)} s ${dt > 0 ? 'behind' : 'ahead'} here`); }
+    if (me.thr) bits.push(`throttle ${me.thr[i].toFixed(0)}%`); if (me.brk) bits.push(`brake ${(me.brk[i] / (me.brkMax || 1) * 100).toFixed(0)}% of peak`); if (me.steer) bits.push(`wheel ${me.steer[i].toFixed(0)}°`);
+    $('tip').textContent = bits.join(', ') + '.';
+  };
+  box.onpointermove = box.onpointerdown = show; box.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); $('tip').textContent = rest; };
+}
+
+// ---------- Channels ----------
+function channels(run) {
+  const have = Object.keys(Coach.CHANNELS).filter(k => run.ch[k]).map(k => Coach.CHANNELS[k].label), out = [];
+  out.push(el('p', have.length ? `Car data in use: ${have.join(', ')}.` + (run.canLag != null ? ` Shifted ${Math.round(run.canLag * 1000)} ms to match GPS.` : '') : 'GPS only. Throttle, brake and steering make the advice sharper. They show up here once the OpenHaldex or TT-Engine channels are in the export.'));
+  if (lastFile && lastFile.p.runs.some(r => r.id === run.id) && lastFile.p.other.length) {
+    out.push(el('p', 'If a channel has a generic name such as Analog 2, say what it is:', 'soft'));
+    for (const [k, c] of Object.entries(Coach.CHANNELS)) {
+      const row = el('label', null, 'maprow'), s = el('select'); s.id = 'map-' + k; s.append(new Option('Not in this export', ''));
+      for (const o of lastFile.p.other) s.append(new Option(`${o.name} ${o.unit} (${o.src})`, o.id));
+      s.value = lastFile.p.used[k] || ''; row.append(el('span', c.label), s); out.push(row);
+      s.onchange = () => { if (s.value) mapping[k] = s.value; else delete mapping[k]; store.set('coach-map', JSON.stringify(mapping)); add([lastFile.f]); };
+    }
+  }
+  $('chan').replaceChildren(...out);
+}
+
+// ---------- This run ----------
+const mine = () => runs.find(r => r.id === cur);
+const change = fn => { const r = mine(); if (!r) return; fn(r); draw(); save(r); };
+$('less').onclick = () => change(r => { r.cones = Math.max(0, r.cones - 1); });
+$('plus').onclick = () => change(r => { r.cones++; });
+$('skip').onclick = () => change(r => { r.skip = !r.skip; });
+let sure = 0;
+$('del').onclick = async e => {
+  if (!sure) { e.target.textContent = 'Tap again to delete'; sure = setTimeout(() => { sure = 0; e.target.textContent = 'Delete run'; }, 3000); return; }
+  clearTimeout(sure); sure = 0; e.target.textContent = 'Delete run';
+  const r = mine(); stopAsk();
+  if (db) try { await db.doc('runs/' + r.id).delete(); } catch { say('Could not delete the saved copy. Try again when you have signal.'); return; }
+  store.del(KEY + r.id); runs = runs.filter(x => x !== r); cur = latest(); pickSec = null; runs.length ? draw() : showExample();
+};
+let feelT; $('feel').oninput = () => { const r = mine(); if (!r) return; r.feel = $('feel').value; clearTimeout(feelT); feelT = setTimeout(() => save(r), 800); };
+
+// ---------- Video ----------
+const v = $('video'); let t0 = null, url = null;
+$('clip').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(f); v.src = url; t0 = null; $('player').hidden = false; $('synced').textContent = 'Not lined up yet.'; };
+v.onerror = () => { if (url) $('synced').textContent = "This browser can't play that clip. Try one saved as H.264 in the DJI app."; };
+$('back').onclick = () => { v.pause(); v.currentTime = Math.max(0, v.currentTime - 1 / 30); };
+$('fwd').onclick = () => { v.pause(); v.currentTime += 1 / 30; };
+$('sync').onclick = () => { v.pause(); t0 = { at: v.currentTime, run: cur }; $('synced').textContent = 'Lined up. Frames go with your next question.'; };
+const seek = t => new Promise((ok, no) => { const w = setTimeout(() => no(new Error('seek')), 8000); v.onseeked = () => { clearTimeout(w); ok(); }; v.currentTime = Math.min(t, v.duration - 0.05); });
+async function frames(max) {
+  const out = [], c = document.createElement('canvas'), k = Math.min(1, 1024 / v.videoWidth); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
+  const r = res.on.get(cur), want = [];
+  for (const p of res.plan) { const s = res.sections[p.sec - 1]; if (!s.me) continue; const m = s.me.sMin; for (const [lab, i] of [['one second before the slowest point', null], ['slowest point', m], ['exit', Math.round((m + s.b) / 2)]]) want.push([s.n, lab, i == null ? Math.max(0, r.t[m] - 1) : r.t[i]]); }
+  for (const [n, lab, t] of want.slice(0, max)) { await seek(t0.at + t); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8)); if (b) out.push({ b, lab: `corner ${n}, ${lab}` }); }
+  return out;
+}
+
+// ---------- Claude ----------
+const stopAsk = () => { ctl?.abort(); ctl = null; };
+$('stop').onclick = stopAsk;
+$('ask').onclick = async () => {
+  if (!res || !sample) return;
+  const run = mine(), my = new AbortController(); stopAsk(); ctl = my;
+  const show = t => { if (cur === run.id) $('answer').textContent = t; };
+  $('ask').disabled = true; $('stop').hidden = false; show('Thinking...');
+  try {
+    let pics = [];
+    if (t0?.run === run.id && imgMax) { show('Taking frames from the video...'); try { pics = await frames(Math.min(9, imgMax)); } catch { say("Couldn't read frames from the video, so this answer uses the data only."); } show('Thinking...'); }
+    const group = res.pool.filter(r => r.id !== run.id).sort((a, b) => a.startMs - b.startMs).map(r => ({ time_s: r.time, cones: r.cones, felt: r.feel || undefined }));
+    const prompt = `You are an autocross driving coach talking to the driver between runs, minutes before the next one. The car is a 2019 Audi TT quattro (haldex all-wheel drive, DSG, 245 RE-71RZ, stiff rear springs), G Street Touring, unless the driver says otherwise.
+
+Data for the run just finished, measured from GPS and the car. "vs best" and "lost" compare each corner with this driver's own best pass through it today. The "cause" words are from fixed rules; correct them if the numbers say otherwise.
+${JSON.stringify(Coach.facts(res))}
+Other runs today: ${JSON.stringify(group)}
+What the driver felt: ${run.feel ? JSON.stringify(run.feel) : 'nothing written'}
+${pics.length ? 'Attached video frames, in order: ' + pics.map((p, i) => `${i + 1}) ${p.lab}`).join('; ') + '. Use them for car position, cones, where the wheel points and what comes next. Say only what you can see.' : 'No video.'}
+
+Answer in under 130 words, in plain text with no headings, lists or symbols. Use the language the driver wrote in, or English.
+First, the one thing to do differently on the next run: which corner, and what to do with hands and feet. Second, why, with one or two numbers from the data. Third, one thing they did well and should keep. If what the driver felt disagrees with the data, say so directly. Only suggest a setup change (tire pressure or damper clicks) if the same problem shows in several corners, and then only one. Never invent a number, a cone or a landmark. If the data can't tell, say that.`;
+    const opts = { signal: my.signal, cache: false, onText: ({ text }) => show(text) };
+    if (pics.length) opts.images = pics.map(p => p.b);
+    const { text } = await sample(prompt, opts);
+    run.coach = text; show(text); save(run);
+  } catch (e) {
+    show(e.text || (e.code === 'cancelled' ? run.coach || '' : { not_granted: 'Claude is not allowed on this page. The advice above still works without it.', rate_limited: 'You are at your Claude limit for now. The advice above still works.', session_expired: 'Sign in to Claude again, then retry.' }[e.code] || 'No answer came back. Check your signal and tap again.'));
+  } finally { if (ctl === my || !ctl) { ctl = null; $('ask').disabled = false; $('stop').hidden = true; } }
+};
+
+// ---------- Start ----------
+runs = localRuns(); cur = latest();
+runs.length ? draw() : showExample();
+let w0 = innerWidth; const onSize = new ResizeObserver(() => { if (innerWidth !== w0) { w0 = innerWidth; draw(); } }); onSize.observe(document.body);
+connect().catch(() => {});
+(async () => {
+  sample = await window.claude?.use?.('sample') ?? null;
+  if (!sample) { $('ask').disabled = true; $('answer').textContent ||= 'Coaching from Claude works when this page is open in Claude. Everything above works without it.'; $('vid').hidden = true; return; }
+  const lim = await sample.limits().catch(() => null); imgMax = lim?.images?.maxCount || 0; $('vid').hidden = !imgMax;
+})();
+}
+</script></body></html>
